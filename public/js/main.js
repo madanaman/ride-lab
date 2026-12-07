@@ -27,6 +27,7 @@ function show(view) {
 
 function explain(err) {
   const m = (err && err.message) || String(err);
+  if (/not allowed to access|not permitted to access|optionalServices/i.test(m)) return 'Click Connect trainer and select the device again so Chrome grants access to the new trainer services.';
   if (/No Services matching|no services/i.test(m)) return 'The selected device did not expose the required Bluetooth service. Select the correct device and try again.';
   if (/adapter|powered|unavailable/i.test(m)) return 'Bluetooth looks switched off or unavailable. Turn Bluetooth on, and check System Settings > Privacy & Security > Bluetooth allows Google Chrome.';
   if (/GATT|NetworkError|disconnect|timed out/i.test(m)) return `${m} Wake the device, close other cycling apps and try again.`;
@@ -44,11 +45,22 @@ function paintDevice(kind, dev) {
   if (kind === 'trainer') {
     $('#btnReconnect').hidden = busy || demo() || !lastTrainer;
     setText('#btnReconnect', 'Reconnect ' + (lastTrainer?.name || 'last trainer'));
+    const canSetPower = st === 'connected' && dev.protocol !== 'power';
+    const canSetGrade = canSetPower && dev.protocol !== 'fec';
+    $('#btnErg').disabled = $('#ergW').disabled = !canSetPower;
+    $('#btnGrade').disabled = $('#gradeR').disabled = !canSetGrade;
+    $('#ergW').min = dev?.protocol === 'fec' ? '50' : '0';
   }
   setText(`#btn${kind === 'trainer' ? 'Trainer' : 'Hrm'}`, busy ? 'Disconnect' : kind === 'trainer' ? 'Connect trainer' : 'Connect HR strap');
 }
 
 function wireTrainer(tr) {
+  tr.on('controlError', message => {
+    if (S.trainer !== tr) return;
+    paintDevice('trainer', tr);
+    setText('#trainerMsg', message);
+    pauseRide(false, 'Resistance control failed. Stop pedalling if resistance feels wrong. Resume only for manual targets.');
+  });
   tr.on('selected', device => {
     lastTrainer = device;
     rememberTrainer(device);
@@ -392,7 +404,10 @@ async function init() {
     setText('#hrmMsg', '');
     paintDevice('trainer', S.trainer);
   };
-  $('#btnErg').onclick = () => S.trainer?.setTargetPower(Number($('#ergW').value) || 0);
+  $('#btnErg').onclick = () => {
+    const input = $('#ergW');
+    if (input.reportValidity()) S.trainer?.setTargetPower(Number(input.value));
+  };
   $('#btnGrade').onclick = () => S.trainer?.setGrade(Number($('#gradeR').value) || 0);
   $('#gradeR').oninput = () => setText('#gradeV', `${$('#gradeR').value}%`);
   $('#btnPause').onclick = () => (S.ride?.running ? pauseRide() : resumeRide());

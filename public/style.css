@@ -3,7 +3,7 @@
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
 header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 20px; border-bottom:1px solid #222b36; }
 h1 { margin:0; font-size:20px; letter-spacing:.5px; }
-.banner:empty { display:none; }
+.banner:empty, .banner[hidden] { display:none; }
 h2 { margin:0 0 10px; font-size:16px; } h3 { margin:0; }
 .chips { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .chip { display:flex; align-items:center; gap:8px; background:var(--panel); padding:6px 10px; border-radius:10px; }

@@ -1,5 +1,6 @@
 // Bluetooth FTMS (Fitness Machine Service) smart-trainer support, plus a simulated Demo trainer.
 import { BleLink, Emitter } from './ble.js';
+import { CYCLING_POWER, FEC, subscribePower, enableResistance } from './thinkrider.js';
 
 export const UUID = { FTMS: 0x1826, BIKE_DATA: 0x2ad2, CONTROL: 0x2ad9 };
 export const OP = { REQUEST_CONTROL: 0x00, SET_POWER: 0x05, START: 0x07, SET_SIM: 0x11, RESPONSE: 0x80 };
@@ -58,6 +59,8 @@ export class Trainer extends BleLink {
   constructor() {
     super();
     this.cp = null;
+    this.protocol = null;
+    this.sendPower = null;
     this.mode = null;     // 'erg' | 'sim'
     this.target = null;   // watts
     this.grade = 0;       // percent
@@ -66,18 +69,29 @@ export class Trainer extends BleLink {
   }
 
   connect({ acceptAll = false, device = null } = {}) {
+    const optionalServices = [UUID.FTMS, CYCLING_POWER, FEC];
     const opts = acceptAll
-      ? { acceptAllDevices: true, optionalServices: [UUID.FTMS] }
-      : { filters: [{ services: [UUID.FTMS] }] };
+      ? { acceptAllDevices: true, optionalServices }
+      : { filters: [{ services: [UUID.FTMS] }, { services: [CYCLING_POWER] }, { namePrefix: 'Think X2' }], optionalServices };
     return this.connectWith(opts, device);
   }
 
   async _setup(server, signal) {
     this.notice = '';
+    this.protocol = null;
+    this.sendPower = null;
     this._q = Promise.resolve();
     this._progress('Finding the trainer service');
-    const svc = await server.getPrimaryService(UUID.FTMS);
+    let svc;
+    try {
+      svc = await server.getPrimaryService(UUID.FTMS);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error.name !== 'NotFoundError') throw error;
+      return this._setupCyclingPower(server, signal);
+    }
     signal.throwIfAborted();
+    this.protocol = 'ftms';
     this._progress('Finding live data and resistance controls');
     const bike = await svc.getCharacteristic(UUID.BIKE_DATA);
     const control = await svc.getCharacteristic(UUID.CONTROL);
@@ -105,6 +119,35 @@ export class Trainer extends BleLink {
     // After a reconnect, put the trainer back where it was.
     if (this.mode === 'erg' && this.target != null) await this._cmd(cmd.setPower(this.target));
     else if (this.mode === 'sim') await this._cmd(cmd.setSim(this.grade));
+  }
+
+  async _setupCyclingPower(server, signal) {
+    const onData = sample => this.emit('data', sample);
+    this._progress('Enabling cycling power');
+    await subscribePower(server, signal, onData);
+    signal.throwIfAborted();
+    this.protocol = 'power';
+    this._progress('Checking FE-C resistance control');
+    const controlFailed = error => {
+      if (signal.aborted) return;
+      this.sendPower = null;
+      this.protocol = 'power';
+      this.notice = 'Power readings only. Automatic resistance is unavailable. ' + error.message;
+      if (this.connected) this.emit('controlError', this.notice);
+    };
+    try {
+      const send = await enableResistance(server, signal, onData, controlFailed);
+      signal.throwIfAborted();
+      if (this.notice) return;
+      this.sendPower = send;
+      this.protocol = 'fec';
+      this.notice = 'Cycling Power + FE-C. Test a low ERG target before riding. Minimum 50 W, including pauses. Grade is unavailable.';
+      if (this.mode === 'erg') await send(50);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!server.connected) throw error;
+      controlFailed(error);
+    }
   }
 
   _onCp(dv) {
@@ -148,10 +191,12 @@ export class Trainer extends BleLink {
     this.mode = 'erg';
     this.target = Math.max(0, Math.min(2000, Math.round(watts)));
     if (this.state !== 'connected') return null;
+    if (this.protocol !== 'ftms') return this.sendPower?.(this.target) ?? null;
     return this._cmd(cmd.setPower(this.target));
   }
 
   async setGrade(percent) {
+    if (this.protocol !== 'ftms') return null;
     this.mode = 'sim';
     this.grade = Math.max(-20, Math.min(20, percent));
     if (this.state !== 'connected') return null;
