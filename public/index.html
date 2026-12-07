@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RideLab</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>RideLab</h1>
+  <div class="chips">
+    <div class="chip"><span class="dot" id="trainerDot"></span><span id="trainerText">Trainer: not connected</span><button id="btnTrainer">Connect trainer</button></div>
+    <button id="btnReconnect" hidden>Reconnect last trainer</button>
+    <div class="chip"><span class="dot" id="hrmDot"></span><span id="hrmText">HR: not connected</span><button id="btnHrm">Connect HR strap</button></div>
+    <label class="chip small"><input type="checkbox" id="demo"> Demo mode</label>
+    <button id="btnSettings" class="ghost">Settings</button>
+  </div>
+</header>
+<div id="trainerMsg" class="banner warn" role="status"></div>
+<div id="hrmMsg" class="banner warn" role="status"></div>
+
+<div id="pending" class="banner warn" hidden>
+  <span id="pendingText"></span>
+  <button id="pendingSave">Save it</button>
+  <button id="pendingDiscard" class="ghost">Discard</button>
+</div>
+
+<!-- HOME -->
+<main id="view-home">
+  <section class="panel">
+    <h2>Your numbers</h2>
+    <p id="ftpLine" class="big-line"></p>
+    <p id="homeMsg" class="msg"></p>
+    <label class="small"><input type="checkbox" id="acceptAll"> Trainer not listed? Show all Bluetooth devices</label>
+  </section>
+
+  <section class="panel">
+    <h2>Live check</h2>
+    <p class="hint">Connect your devices and pedal. You should see live numbers here.</p>
+    <div class="live">
+      <div><b id="lPower">--</b><span>W</span></div>
+      <div><b id="lCad">--</b><span>rpm</span></div>
+      <div><b id="lHr">--</b><span>bpm</span></div>
+      <div><b id="lSpeed">--</b><span>km/h</span></div>
+    </div>
+    <div class="controls">
+      <label>ERG target <input type="number" id="ergW" value="120" min="0" max="1000" step="5"> W</label>
+      <button id="btnErg">Set</button>
+      <label>Grade <input type="range" id="gradeR" min="-5" max="15" step="0.5" value="0"> <span id="gradeV">0%</span></label>
+      <button id="btnGrade">Set</button>
+    </div>
+  </section>
+
+  <section class="panel wide">
+    <h2>Workouts</h2>
+    <div id="library" class="cards"></div>
+  </section>
+</main>
+
+<!-- RIDE -->
+<main id="view-ride" hidden>
+  <div id="rBanner" class="banner warn" hidden></div>
+  <div class="ride-top">
+    <div class="big"><span id="rPower">--</span><small>W</small><em id="rTargetLine">target <b id="rTarget">--</b> W <i id="rDiff"></i></em></div>
+    <div class="big mid"><span id="rCad">--</span><small>rpm</small></div>
+    <div class="big mid"><span id="rHr">--</span><small>bpm</small><em id="rHrZone"></em></div>
+    <div class="big mid"><span id="rSpeed">--</span><small>km/h</small></div>
+  </div>
+  <div class="ride-seg">
+    <div><h3 id="rSeg">--</h3><p id="rNext" class="hint"></p></div>
+    <div class="clock"><b id="rSegLeft">0:00</b><span>in interval</span></div>
+    <div class="clock"><b id="rElapsed">0:00</b><span id="rRemain">/ 0:00</span></div>
+  </div>
+  <canvas id="rGraph"></canvas>
+  <div class="ride-buttons">
+    <button id="btnPause">Pause</button>
+    <button id="btnCooldown" class="ghost">Skip to cooldown</button>
+    <button id="btnEnd" class="danger">End ride</button>
+  </div>
+  <p class="hint" id="rSave"></p>
+</main>
+
+<!-- SUMMARY -->
+<main id="view-summary" hidden>
+  <section class="panel wide">
+    <h2 id="sName">Ride complete</h2>
+    <div id="sResult" class="result" hidden></div>
+    <div id="sStats" class="stats"></div>
+    <p id="sSave" class="msg"></p>
+    <button id="btnSaveRetry" hidden>Retry saving</button>
+    <button id="btnHome">Done</button>
+  </section>
+</main>
+
+<dialog id="dlgEnd">
+  <h3>End this ride?</h3>
+  <p>You can save what you have so far, or throw it away.</p>
+  <div class="row">
+    <button id="endKeep" class="ghost">Keep riding</button>
+    <button id="endSave">Save &amp; finish</button>
+    <button id="endDiscard" class="danger">Discard</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h3>Settings</h3>
+  <div class="form">
+    <label>FTP (W) <input type="number" id="sFtp" min="30" max="600"></label>
+    <label>Body weight (kg) <input type="number" id="sWeight" min="20" max="300" step="0.1"></label>
+    <label>Max heart rate (bpm) <input type="number" id="sMaxHr" min="100" max="230"></label>
+  </div>
+  <p class="hint">Max HR defaults to an age-based estimate (41 y). Replace it with your measured cycling max when you know it.</p>
+  <p id="sErr" class="msg"></p>
+  <div class="row"><button id="setCancel" class="ghost">Cancel</button><button id="setSave">Save</button></div>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

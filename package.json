@@ -1,0 +1,11 @@
+{
+  "name": "ridelab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal indoor-cycling trainer app (Web Bluetooth FTMS) with local file storage",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
